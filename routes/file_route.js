@@ -27,7 +27,6 @@ router.all('*', (req, res, next) => {
  * Add Protected Routes under this comment
  */
 router.post('/uploadFile', fileController.uploadFile);
-router.post('/downloadFile', fileController.downloadFile);
 router.post('/deleteFile', fileController.deleteFile);
 router.post('/getFiles', fileController.getFiles);
 router.post('/saveDownloadURL', fileController.saveDownloadURL);
