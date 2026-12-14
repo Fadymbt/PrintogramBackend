@@ -1,0 +1,13 @@
+services:
+  mongo:
+    image: mongo:8
+    volumes: [mongo-data:/data/db]
+  api:
+    build: .
+    env_file: .env
+    environment:
+      MONGO_DB_URL: mongodb://mongo:27017/printogram
+    ports: ["3000:3000"]
+    depends_on: [mongo]
+volumes:
+  mongo-data:
