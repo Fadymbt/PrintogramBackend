@@ -1,7 +1,7 @@
+require('dotenv').config();
 const express = require('express');
 const morgan = require('morgan');
 const cors = require('cors');
-const bodyParser = require('body-parser');
 const mongoose = require('mongoose');
 const passport = require('passport');
 const app = express();
@@ -13,17 +13,8 @@ const statusRoutes = require('./routes/status_route');
 const commentRoutes = require('./routes/comment_route');
 const printerRoutes = require('./routes/printer_route');
 
-
-require('./config/passport');
-require('dotenv').config();
-
 // Start Database Connection
-mongoose.connect(process.env.MONGO_DB_URL, {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-    useCreateIndex: true,
-
-});
+mongoose.connect(process.env.MONGO_DB_URL);
 mongoose.connection.on('connected', () => {
     console.log('==================================== Database Connected ====================================');
 });
@@ -38,15 +29,14 @@ app.use(cors({origin :true, credentials: true}));
 app.use(morgan('dev'));
 
 // Parse request bodies
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({extended: true}));
+app.use(express.json());
+app.use(express.urlencoded({extended: true}));
 
 // Serve static files like images and g-code files
 app.use(express.static("./public"));
 
 // Passport middleware for authentication
 app.use(passport.initialize());
-app.use(passport.session());
 
 // Config Passport middleware for authentication
 require('./config/passport')(passport);
