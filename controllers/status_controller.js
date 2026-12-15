@@ -50,7 +50,6 @@ statusController.getAllStatuses = async (req, res, next) => {
 statusController.getUserStatuses = async (req, res, next) => {
     try {
         let userId = req.user._id;
-        console.log(userId);
         let statuses = {};
         statuses = await Status.find({user_id: userId}).sort({created: "desc"});
         res.send(statuses);
@@ -75,8 +74,6 @@ statusController.likeStatus = async (req, res, next) => {
     try {
         let user_id = req.user._id;
         let status_id = req.body.status_id;
-        console.log(user_id);
-        console.log(status_id);
 
         await Status.updateOne({_id: status_id}, {$push: {liked_by: user_id}}, {new: true, upsert: true});
 

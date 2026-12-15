@@ -43,7 +43,7 @@ userController.login = async (req, res, next) => {
             err.status = 401;
             return next(err);
         }
-        // console.log("User", user);
+
         user.isPasswordMatch(password, user.password, (err, matched) => {
             if (matched) {
                 // Generate jwt if credentials okay

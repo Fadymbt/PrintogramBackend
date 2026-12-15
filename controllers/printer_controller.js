@@ -1,7 +1,6 @@
 const Printer = require("../models/printer");
 const Status = require("../models/status");
 const Print = require("../models/print");
-const e = require("express");
 
 let printerController = {};
 
