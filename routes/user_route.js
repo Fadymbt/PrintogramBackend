@@ -13,8 +13,7 @@ router.post('/login', userController.login);
  * Customize auth message Protect the routes
  * and prevent copy paste of jwt token
  */
-router.all('*', (req, res, next) => {
-    console.log("body : ", req.body);
+router.use((req, res, next) => {
     passport.authenticate('jwt', { session: false }, (err, user) => {
         if (err || !user) {
             const error = new Error('Unauthorised Access');

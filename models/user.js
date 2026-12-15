@@ -42,18 +42,10 @@ const UserSchema = new Schema({
 /**
  * Custom Functionality for Authentication System Using bcrypt
  */
-UserSchema.pre('save', async function (next) {
-    console.log("this: ", this);
-    if (!this.isModified('password'))
-        return next();
-    try {
-        const salt = await bcrypt.genSalt(10);
-        this.password = await bcrypt.hash(this.password, salt);
-        next();
-    } catch (error) {
-        return next(error)
-    }
-
+UserSchema.pre('save', async function () {
+    if (!this.isModified('password')) return;
+    const salt = await bcrypt.genSalt(10);
+    this.password = await bcrypt.hash(this.password, salt);
 });
 
 /**

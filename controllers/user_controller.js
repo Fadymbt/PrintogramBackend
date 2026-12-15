@@ -23,7 +23,7 @@ userController.register = async (req, res, next) => {
         const user = await newUser.save();
         return res.send({user});
     } catch (error) {
-        if (error.name === "MongoError" && error.code === 11000) {
+        if (error.code === 11000) {
             next(new Error("User already exists"));
         } else {
             next(error);
