@@ -40,25 +40,15 @@ commentController.deleteComment = async (req, res, next) => {
 commentController.getStatusComments = async (req, res, next) => {
     try {
         const { status_id } = req.params;
-
-        Comment.find({status_id: status_id}, (error, comments) => {
-            let allComments = [];
-
-            comments.forEach((comment) => {
-                User.findOne({_id: comment.user_id}, (error, user) => {
-                    allComments.push({first_name: user.first_name, last_name: user.last_name, user_name: user.user_name, profile_picture: user.profile_picture, comment: comment});
-                    if (allComments.length === comments.length) {
-                        allComments.sort((a, b) => {
-                            return new Date(a.comment.created).getTime() - new Date(b.comment.created).getTime();
-                        });
-                        res.send(allComments);
-                    }
-                })
-            });
-        });
+        const comments = await Comment.find({status_id}).sort({created: 1}).lean();
+        const users = await User.find({_id: {$in: comments.map(c => c.user_id)}}).lean();
+        const byId = new Map(users.map(u => [String(u._id), u]));
+        res.send(comments.map(comment => {
+            const user = byId.get(String(comment.user_id)) || {};
+            return {first_name: user.first_name, last_name: user.last_name, user_name: user.user_name, profile_picture: user.profile_picture, comment};
+        }));
     } catch (error) {
-        next(error)
+        next(error);
     }
-}
-
+};
 module.exports = commentController;

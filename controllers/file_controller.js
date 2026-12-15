@@ -1,6 +1,5 @@
 const File = require("../models/file");
 const Status = require("../models/status");
-const { PythonShell } = require('python-shell');
 
 let fileController = {};
 
@@ -54,28 +53,14 @@ fileController.getFiles = async (req, res, next) => {
 // This function will return a gcode file as a string instead of a file
 fileController.getFileAsString = async (req, res, next) => {
     try {
-        let file_id = req.body._id;
-        await File.findOne({_id: file_id}, (err, file) => {
-            // const pythonPath = path.join(__dirname, '../python/main.py');
-            const pythonPath = "python/main.py";
-            const url = file.download_url;
-
-            let options = {
-                mode: 'text',
-                args: [url]
-            };
-
-            // Runs a python script that reads the gcode file and returns the data inside as a string
-            // it is then sent to the frontend to be rendered
-            PythonShell.run(pythonPath, options, (err, results) => {
-                if (err) throw err;
-                // results is an array consisting of messages collected during execution
-                res.status(200).send({data: results.join("\n")});
-            });
-        });
+        const file = await File.findById(req.body._id);
+        if (!file) return res.status(404).send({message: 'File not found'});
+        const response = await fetch(file.download_url);
+        if (!response.ok) throw new Error(`Download failed: ${response.status}`);
+        const text = (await response.text()).replaceAll("'", "");
+        res.send({data: text});
     } catch (error) {
         next(error);
     }
 };
-
 module.exports = fileController;

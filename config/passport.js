@@ -10,7 +10,6 @@ module.exports = (passport) => {
 
     passport.use(new JwtStrategy(config, async (jwtPayload, done) => {
         try {
-            console.log("JWTPAYLOAD : ", jwtPayload);
 
             const user = await User.findById(jwtPayload._id);
 

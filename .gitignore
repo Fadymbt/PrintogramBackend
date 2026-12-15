@@ -235,4 +235,3 @@ fabric.properties
 # Removing env file from public repository
 .env
 
-.git

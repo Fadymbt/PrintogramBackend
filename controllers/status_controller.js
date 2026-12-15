@@ -33,28 +33,19 @@ statusController.addStatus = async (req, res, next) => {
 };
 
 // Returns all statuses of all users based on the date they were posted
-statusController.getAllStatuses = (req, res, next) => {
+statusController.getAllStatuses = async (req, res, next) => {
     try {
-        Status.find({},  (error, statuses) => {
-            let allStatuses = [];
-
-            statuses.forEach((status) => {
-                User.findOne({_id: status.user_id}, (error, user) => {
-                    allStatuses.push({first_name: user.first_name, user_name: user.user_name, profile_picture: user.profile_picture, status: status});
-                    if (allStatuses.length === statuses.length) {
-                        allStatuses.sort((a, b) => {
-                            return new Date(b.status.created).getTime() - new Date(a.status.created).getTime();
-                        });
-                        res.send(allStatuses);
-                    }
-                })
-            });
-        });
+        const statuses = await Status.find({}).sort({created: -1}).lean();
+        const users = await User.find({_id: {$in: statuses.map(s => s.user_id)}}).lean();
+        const byId = new Map(users.map(u => [String(u._id), u]));
+        res.send(statuses.map(status => {
+            const user = byId.get(String(status.user_id)) || {};
+            return {first_name: user.first_name, user_name: user.user_name, profile_picture: user.profile_picture, status};
+        }));
     } catch (error) {
         next(error);
     }
 };
-
 // Returns only the statuses of the logged in user
 statusController.getUserStatuses = async (req, res, next) => {
     try {
