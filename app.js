@@ -2,7 +2,6 @@ require('dotenv').config();
 const express = require('express');
 const morgan = require('morgan');
 const cors = require('cors');
-const mongoose = require('mongoose');
 const passport = require('passport');
 const app = express();
 
@@ -13,16 +12,13 @@ const statusRoutes = require('./routes/status_route');
 const commentRoutes = require('./routes/comment_route');
 const printerRoutes = require('./routes/printer_route');
 
-// Start Database Connection
-mongoose.connect(process.env.MONGO_DB_URL);
-mongoose.connection.on('connected', () => {});
-mongoose.connection.on('error', () => {});
-
 // Cross-Origin middleware to help with cross platform requests
 app.use(cors({origin :true, credentials: true}));
 
 // logging HTTP requests
-app.use(morgan('dev'));
+if (process.env.NODE_ENV !== 'test') {
+    app.use(morgan('dev'));
+}
 
 // Parse request bodies
 app.use(express.json());

@@ -5,8 +5,17 @@
  */
 
 const app = require('../app');
+const mongoose = require('mongoose');
 const debug = require('debug')('printogram-backend:server');
 const http = require('http');
+
+// Connect to MongoDB
+mongoose.connection.on('connected', () => console.log('Database connected'));
+mongoose.connection.on('error', (err) => console.error('Database error:', err.message));
+mongoose.connect(process.env.MONGO_DB_URL).catch((err) => {
+    console.error('Could not connect to MongoDB:', err.message);
+    process.exit(1);
+});
 
 /**
  * Get port from environment and store in Express.
