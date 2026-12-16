@@ -91,7 +91,7 @@ printerController.addUserToPrinter = async (req, res, next) => {
         let user_id = req.body.user_id;
         let printer_id = req.body.printer_id;
 
-        await Printer.updateOne({_id: printer_id}, {$push: {access_user_id: user_id}}, {new: true, upsert: true});
+        await Printer.updateOne({_id: printer_id}, {$addToSet: {access_user_id: user_id}}, {new: true});
 
         res.send("User Access Updated Successfully");
     } catch (error) {
@@ -105,7 +105,7 @@ printerController.removeUserFromPrinter = async (req, res, next) => {
         let user_id = req.body.user_id;
         let printer_id = req.body.printer_id;
 
-        await Printer.updateOne({_id: printer_id}, {$pull: {access_user_id: user_id}}, {new: true, upsert: true, multi: true});
+        await Printer.updateOne({_id: printer_id}, {$pull: {access_user_id: user_id}}, {new: true, multi: true});
 
         res.send("User Access Updated Successfully");
     } catch (error) {
@@ -119,7 +119,7 @@ printerController.changePrinterStatus = async (req, res, next) => {
         let _id = req.body.printer_id;
         let status = req.body.status;
 
-        await Printer.updateOne({_id: _id}, {$push: {status: status}}, {new: true, upsert: true, multi: true});
+        await Printer.updateOne({_id: _id}, {$addToSet: {status: status}}, {new: true, multi: true});
 
         res.send("Printer Status Changed Successfully");
     } catch (error) {
@@ -159,7 +159,7 @@ printerController.addPrint = async (req, res, next) => {
 
         await print.save();
 
-        await Printer.updateOne({_id: _id}, {$push: {printing_queue: print._id}}, {new: true, upsert: true, multi: true});
+        await Printer.updateOne({_id: _id}, {$addToSet: {printing_queue: print._id}}, {new: true, multi: true});
 
         res.send("Print Added Successfully");
     } catch (error) {
@@ -173,8 +173,8 @@ printerController.endPrint = async (req, res, next) => {
         let print_id = req.body.print_id;
         Print.findOne({_id: print_id}).then(async (print) => {
 
-            await Printer.updateOne({_id: print.printer_id}, {$pull: {printing_queue: print._id}}, {new: true, upsert: true});
-            await Printer.updateOne({_id: print.printer_id}, {$push: {finished_prints: print._id}}, {new: true, upsert: true});
+            await Printer.updateOne({_id: print.printer_id}, {$pull: {printing_queue: print._id}}, {new: true});
+            await Printer.updateOne({_id: print.printer_id}, {$addToSet: {finished_prints: print._id}}, {new: true});
 
             await Printer.findOne({_id: print.printer_id}).then(async (printer) => {
                 let time_now = new Date().getTime();
