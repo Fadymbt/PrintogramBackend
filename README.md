@@ -4,7 +4,7 @@ REST API for **Printogram**, a 3D-model sharing and print-management platform bu
 
 Frontend: [PrintogramFrontend](https://github.com/Fadymbt/PrintogramFrontend) (Angular)
 
-[![Tests](https://github.com/Fadymbt/PrintogramBackend/actions/workflows/tests.yml/badge.svg)](https://github.com/Fadymbt/PrintogramBackend/actions/workflows/tests.yml)
+[![Tests](https://github.com/Fadymbt/PrintogramBackend/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Fadymbt/PrintogramBackend/actions/workflows/tests.yml)
 
 ## Features
 
