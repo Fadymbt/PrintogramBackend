@@ -49,12 +49,12 @@ app.use((req, res, next) => { //404 Not Found
 });
 
 app.use((err, req, res, next) => {
-    const status = err.status || 500;
-    const error = err.message || 'Error processing your request';
+    let status = err.status || 500;
+    if (err.name === 'ValidationError' || err.name === 'CastError') status = 400;
 
     res.status(status).send({
-        message : error
-    })
+        message: err.message || 'Error processing your request'
+    });
 });
 
 module.exports = app;

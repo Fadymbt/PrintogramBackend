@@ -7,35 +7,34 @@ let commentController = {};
 // Adds comment to the user
 commentController.addComment = async (req, res, next) => {
     try {
-        let user_id = req.user._id;
-        let status_id = req.body.status_id;
-        let content = req.body.content;
+        const {status_id, content} = req.body;
 
-        const newComment = new Comment({
-            user_id: user_id,
-            status_id: status_id,
-            content: content
-        })
+        if (!(await Status.exists({_id: status_id}))) {
+            return res.status(404).send({message: "Status not found"});
+        }
 
-        await newComment.save();
-        res.send({message: "Comment Added Successfully"})
+        await Comment.create({user_id: req.user._id, status_id, content});
+        res.send({message: "Comment Added Successfully"});
     } catch (error) {
         next(error);
     }
-}
-
+};
 // Deletes comment
 commentController.deleteComment = async (req, res, next) => {
     try {
-        const comment_id = req.body.comment_id;
+        // Users can only delete their own comments, admins can delete any
+        const filter = {_id: req.body.comment_id};
+        if (!req.user.is_admin) filter.user_id = req.user._id;
 
-        await Comment.deleteOne({_id: comment_id});
+        const result = await Comment.deleteOne(filter);
+        if (result.deletedCount === 0) {
+            return res.status(404).send({message: "Comment not found"});
+        }
         res.send({message: "Comment Deleted Successfully"});
     } catch (error) {
-        next(error)
+        next(error);
     }
-}
-
+};
 // Returns all comments of a certain status based on status id
 commentController.getStatusComments = async (req, res, next) => {
     try {
