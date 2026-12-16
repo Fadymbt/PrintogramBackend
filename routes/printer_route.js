@@ -39,7 +39,7 @@ router.get('/getOtherUserOtherPrinters/:user_id', adminAuth, printerController.g
 router.post('/changePrinterStatus', printerController.changePrinterStatus);
 router.post('/addPrint', printerController.addPrint);
 router.post('/endPrint', printerController.endPrint);
-router.get('/getPrints/:printer_id', printerController.addPrint);
+router.get('/getPrints/:printer_id', printerController.getPrinterPrints);
 router.get('/getAllPrints', adminAuth, printerController.getAllPrints);
 router.get('/getPrinterPrints/:printer_id', adminAuth, printerController.getPrinterPrints);
 router.get('/getUserPrints', printerController.getUserPrints);

@@ -24,50 +24,37 @@ userController.register = async (req, res, next) => {
         return res.send({user});
     } catch (error) {
         if (error.code === 11000) {
-            next(new Error("User already exists"));
-        } else {
-            next(error);
+            const err = new Error("User already exists");
+            err.status = 409;
+            return next(err);
         }
+        next(error);
     }
 };
-
 // Logs into the website by generating a new token and sends it in the header
 // also checks if the encrypted password matches the on in the database
 // based on an encryption secret stored in the environments file
 userController.login = async (req, res, next) => {
-    const {user_name, password} = req.body;
     try {
-        const user = await User.findOne({user_name});
-        if (!user) {
-            const err = new Error(`${user_name} was not found`);
-            err.status = 401;
-            return next(err);
+        const {user_name, password} = req.body;
+        // String() stops query operators like {"$ne": null} being passed as a user name
+        const user = await User.findOne({user_name: String(user_name)});
+        const matched = user && await bcrypt.compare(String(password ?? ''), user.password);
+
+        // Same answer for an unknown user and a wrong password, so nobody can probe which user names exist
+        if (!matched) {
+            return res.status(401).send({message: "Incorrect username or password"});
         }
 
-        user.isPasswordMatch(password, user.password, (err, matched) => {
-            if (matched) {
-                // Generate jwt if credentials okay
-                // The JWT secret
-                const secret = process.env.SECRET_KEY;
-                // Token validity time
-                const expire = process.env.EXPIRES_IN;
-                // For now just id but we can pass all the user object {sub:user._id}
-                const token = jwt.sign({_id: user._id}, secret, {
-                    expiresIn: expire
-                });
-
-                res.send({token, user});
-            } else {
-                res.status(401).send({
-                    error: "Incorrect username or password",
-                });
-            }
+        const token = jwt.sign({_id: user._id}, process.env.SECRET_KEY, {
+            expiresIn: process.env.EXPIRES_IN
         });
+        // user.toJSON() strips the password hash before it is sent
+        res.send({token, user});
     } catch (error) {
         next(error);
     }
 };
-
 // Returns all users for admin user data management
 userController.getUsers = async (req, res, next) => {
     try {
@@ -84,45 +71,31 @@ userController.deleteUser = async (req, res, next) => {
     try {
         const userId = req.body._id;
         await User.deleteOne({_id: userId});
-        await Status.deleteOne({user_id: userId});
-        await Comment.deleteOne({user_id: userId});
+        await Status.deleteMany({user_id: userId});
+        await Comment.deleteMany({user_id: userId});
         res.send({message: "User Deleted Successfully"});
     } catch (error) {
         next(error);
     }
 };
-
 // Updates the password in the database, encrypts, and saves it
 userController.changePassword = async (req, res, next) => {
-    const {user_name, old_password, new_password} = req.body;
-
     try {
-        const user = await User.findOne({user_name});
-        if (!user) {
-            const err = new Error(`${user_name} was not found`);
-            err.status = 401;
-            return next(err);
+        const {old_password, new_password} = req.body;
+        // Always the logged-in user, never a user name taken from the request body
+        const user = await User.findById(req.user._id);
+        const matched = await bcrypt.compare(String(old_password ?? ''), user.password);
+        if (!matched) {
+            return res.status(401).send({message: "Incorrect password"});
         }
 
-        user.isPasswordMatch(old_password, user.password, (err, matched) => {
-            if (matched) {
-                const userId = user._id;
-                bcrypt.genSalt(10, (err, salt) => {
-                    bcrypt.hash(new_password, salt).then(hashed => {
-                        User.updateOne({ _id : userId }, { "$set" : { password : hashed }}).then(()=>{
-                            res.send({message: "Password Updated Successfully"});
-                        });
-                    });
-                });
-            } else {
-                res.send("Incorrect password");
-            }
-        });
+        user.password = new_password;
+        await user.save(); // the pre-save hook in models/user.js hashes it
+        res.send({message: "Password Updated Successfully"});
     } catch (error) {
         next(error);
     }
 };
-
 // Adds a user profile picture url when user uploads a new profile picture
 // photos are saved in firebase storage
 userController.updateUserProfilePicture = async (req, res, next) => {
@@ -141,7 +114,7 @@ userController.updateUserFirstName = async (req, res, next) => {
     try {
         let user_id = req.body.user_id;
         let first_name = req.body.first_name;
-        await User.updateOne({_id: user_id}, {$set: {first_name: first_name}});
+        await User.updateOne({_id: user_id}, {$set: {first_name: first_name}}, {runValidators: true});
         res.send("First Name Updated Successfully");
     } catch (error) {
         next(error);
@@ -153,7 +126,7 @@ userController.updateUserLastName = async (req, res, next) => {
     try {
         let user_id = req.body.user_id;
         let last_name = req.body.last_name;
-        await User.updateOne({_id: user_id}, {$set: {last_name: last_name}});
+        await User.updateOne({_id: user_id}, {$set: {last_name: last_name}}, {runValidators: true});
         res.send("Last Name Updated Successfully");
     } catch (error) {
         next(error);
@@ -165,7 +138,7 @@ userController.updateUserEmail = async (req, res, next) => {
     try {
         let user_id = req.body.user_id;
         let email = req.body.email;
-        await User.updateOne({_id: user_id}, {$set: {email: email}});
+        await User.updateOne({_id: user_id}, {$set: {email: email}}, {runValidators: true});
         res.send("Email Updated Successfully");
     } catch (error) {
         next(error);
@@ -178,7 +151,7 @@ userController.updateUserAccessRights = async (req, res, next) => {
         let user_id = req.body.user_id;
         let is_admin = req.body.is_admin;
         await User.updateOne({_id: user_id}, {$set: {is_admin: is_admin}});
-        res.send("Email Updated Successfully");
+        res.send("Access Rights Updated Successfully");
     } catch (error) {
         next(error);
     }

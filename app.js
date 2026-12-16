@@ -1,8 +1,7 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const express = require('express');
 const morgan = require('morgan');
 const cors = require('cors');
-const mongoose = require('mongoose');
 const passport = require('passport');
 const app = express();
 
@@ -13,16 +12,13 @@ const statusRoutes = require('./routes/status_route');
 const commentRoutes = require('./routes/comment_route');
 const printerRoutes = require('./routes/printer_route');
 
-// Start Database Connection
-mongoose.connect(process.env.MONGO_DB_URL);
-mongoose.connection.on('connected', () => {});
-mongoose.connection.on('error', () => {});
-
 // Cross-Origin middleware to help with cross platform requests
 app.use(cors({origin :true, credentials: true}));
 
 // logging HTTP requests
-app.use(morgan('dev'));
+if (process.env.NODE_ENV !== 'test') {
+    app.use(morgan('dev'));
+}
 
 // Parse request bodies
 app.use(express.json());
@@ -53,12 +49,17 @@ app.use((req, res, next) => { //404 Not Found
 });
 
 app.use((err, req, res, next) => {
-    const status = err.status || 500;
-    const error = err.message || 'Error processing your request';
+    let status = err.status || 500;
+    let message = err.message || 'Error processing your request';
+    // Bad input (missing fields, malformed ids) is the client's mistake, not a server error
+    if (err.name === 'ValidationError' || err.name === 'CastError') status = 400;
+    // A unique value (user name, email, printer name...) that is already taken
+    if (err.code === 11000) {
+        status = 409;
+        message = 'Already exists';
+    }
 
-    res.status(status).send({
-        message : error
-    })
+    res.status(status).send({message});
 });
 
 module.exports = app;

@@ -1,37 +1,20 @@
 const Status = require("../models/status");
 const User = require("../models/user");
+const Comment = require("../models/comment");
 
 let statusController = {};
 
 // Adds status that has been posted by the user
 statusController.addStatus = async (req, res, next) => {
     try {
-        let user_id = req.user._id;
-        let content = req.body.data.content;
-        let file_id;
-        let newFile;
-
-        if (req.body.data.file_id === undefined) {
-            newFile = new Status({
-                content: content,
-                user_id: user_id
-            });
-        } else {
-            file_id = req.body.data.file_id;
-            newFile = new Status({
-                content: content,
-                file_id: file_id,
-                user_id: user_id
-            });
-        }
-
-        newFile.save();
+        const {content, file_id} = req.body.data ?? {};
+        // await, so a failed save reaches the error handler instead of crashing the server
+        await Status.create({content, file_id, user_id: req.user._id});
         res.status(200).json({message: "Status Updated"});
     } catch (error) {
         next(error);
     }
 };
-
 // Returns all statuses of all users based on the date they were posted
 statusController.getAllStatuses = async (req, res, next) => {
     try {
@@ -62,20 +45,28 @@ statusController.getUserStatuses = async (req, res, next) => {
 statusController.deleteStatus = async (req, res, next) => {
     try {
         const statusId = req.body._id;
-        await Status.deleteOne({_id: statusId});
+        // Users can only delete their own statuses, admins can delete any
+        const filter = {_id: statusId};
+        if (!req.user.is_admin) filter.user_id = req.user._id;
+
+        const result = await Status.deleteOne(filter);
+        if (result.deletedCount === 0) {
+            return res.status(404).send({message: "Status not found"});
+        }
+        // Remove the comments that belonged to the deleted status
+        await Comment.deleteMany({status_id: String(statusId)});
         res.send({message: "Status Deleted Successfully"});
     } catch (error) {
         next(error);
     }
 };
-
 // Likes a status by adding the user id of the user that liked the status to the array liked_by
 statusController.likeStatus = async (req, res, next) => {
     try {
         let user_id = req.user._id;
         let status_id = req.body.status_id;
 
-        await Status.updateOne({_id: status_id}, {$addToSet: {liked_by: user_id}}, {new: true});
+        await Status.updateOne({_id: status_id}, {$addToSet: {liked_by: user_id}});
 
         res.send({message: "Status Liked Successfully"});
     } catch (error) {
@@ -89,7 +80,7 @@ statusController.dislikeStatus = async (req, res, next) => {
         let user_id = req.user._id;
         let status_id = req.body.status_id;
 
-        await Status.updateOne({_id: status_id}, {$pull: {liked_by: user_id}}, {new: true});
+        await Status.updateOne({_id: status_id}, {$pull: {liked_by: user_id}});
 
         res.send({message: "Status Disliked Successfully"});
     } catch (error) {

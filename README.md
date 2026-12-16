@@ -4,6 +4,8 @@ REST API for **Printogram**, a 3D-model sharing and print-management platform bu
 
 Frontend: [PrintogramFrontend](https://github.com/Fadymbt/PrintogramFrontend) (Angular)
 
+[![Tests](https://github.com/Fadymbt/PrintogramBackend/actions/workflows/tests.yml/badge.svg)](https://github.com/Fadymbt/PrintogramBackend/actions/workflows/tests.yml)
+
 ## Features
 
 - **Authentication:** JWT login with Passport, bcrypt password hashing, and admin-only routes
@@ -55,6 +57,19 @@ curl -X POST localhost:3000/user/login \
 Send it as `Authorization: Bearer <token>` on every other request.
 
 To develop without Docker, run `npm install`, then `npm run dev` (auto-restarts with nodemon). This needs a MongoDB instance set in `MONGO_DB_URL`.
+
+## Running the tests
+
+```bash
+npm test               # 63 API tests against an in-memory MongoDB
+npm run test:coverage  # same, with a coverage report
+```
+
+With Docker instead of a local Node install:
+
+```bash
+docker run --rm -v "$PWD":/app -w /app node:24 npm test
+```
 
 ## Configuration
 

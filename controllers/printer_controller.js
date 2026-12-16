@@ -4,20 +4,21 @@ const Print = require("../models/print");
 
 let printerController = {};
 
+// True when the user is an admin or has been given access to the printer
+const canUse = (printer, user) => user.is_admin || printer.access_user_id.includes(String(user._id));
+
 // Admin can use this to add printer if they get a new printer
 printerController.addPrinter = async (req, res, next) => {
     try {
-        let printer_name = req.body.printer_name;
-        const printer = new Printer({
-            name: printer_name
-        });
-        await printer.save();
+        await Printer.create({name: req.body.printer_name});
         res.send("Printer Added Successfully");
     } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).send({message: "A printer with this name already exists"});
+        }
         next(error);
     }
-}
-
+};
 // Deletes a printer from the database
 printerController.deletePrinter = async (req, res, next) => {
     try {
@@ -43,15 +44,15 @@ printerController.getPrinters = async (req, res, next) => {
 // Returns a specific printer using the printer id
 printerController.getPrinter = async (req, res, next) => {
     try {
-        const { printer_id } = req.params;
-        let printer = await Printer.find({_id: printer_id});
-
-        res.send(printer)
+        const printer = await Printer.findById(req.params.printer_id);
+        if (!printer) {
+            return res.status(404).send({message: "Printer not found"});
+        }
+        res.send(printer);
     } catch (error) {
-        next(error)
+        next(error);
     }
-}
-
+};
 // Returns all the printers of the logged in user using the user id from the header
 printerController.getUserPrinters = async  (req, res, next) => {
     try {
@@ -78,13 +79,13 @@ printerController.getOtherUserPrinters = async (req, res, next) => {
 printerController.getOtherUserOtherPrinters = async (req, res, next) => {
     try {
         const { user_id } = req.params;
-        let user_printers = await Printer.find({access_user_id: {$ne: [user_id]}})
-        res.send(user_printers);
+        // $ne on an array field matches printers where no entry equals user_id
+        const otherPrinters = await Printer.find({access_user_id: {$ne: user_id}});
+        res.send(otherPrinters);
     } catch (error) {
         next(error);
     }
-}
-
+};
 // Gives user access to a printer which is also defined by the admin
 printerController.addUserToPrinter = async (req, res, next) => {
     try {
@@ -116,78 +117,87 @@ printerController.removeUserFromPrinter = async (req, res, next) => {
 // Changes printer status based if it's being used or not for simulation purposes
 printerController.changePrinterStatus = async (req, res, next) => {
     try {
-        let _id = req.body.printer_id;
-        let status = req.body.status;
+        const {printer_id, status} = req.body;
+        const printer = await Printer.findById(printer_id);
+        if (!printer) {
+            return res.status(404).send({message: "Printer not found"});
+        }
+        if (!canUse(printer, req.user)) {
+            return res.status(403).send({message: "You do not have access to this printer"});
+        }
 
-        await Printer.updateOne({_id: _id}, {$set: {status: status}});
-
+        await Printer.updateOne({_id: printer_id}, {$set: {status}});
         res.send("Printer Status Changed Successfully");
     } catch (error) {
         next(error);
     }
-}
-
+};
 // Adds print to the printer and starts simulating a print with a random duration between 2 and 10 hours
 printerController.addPrint = async (req, res, next) => {
     try {
-        let _id = req.body.printer_id;
-        let file_name = req.body.file_name;
-        let user_id = req.user._id;
-
-        let all_prints = await Print.find({});
-        let printing_duration = Math.floor(Math.random() * (36000000 - 7200000 + 1)) + 7200000;
-        let print;
-        if (all_prints.length === 0) {
-            let print_start_time = new Date().getTime();
-            print = new Print({
-                user_id: user_id,
-                file_name: file_name,
-                printer_id: _id,
-                print_start_time: print_start_time,
-                print_end_time: print_start_time + printing_duration,
-                active: true,
-                duration: printing_duration
-            });
-        } else {
-            print = new Print({
-                user_id: user_id,
-                file_name: file_name,
-                printer_id: _id,
-                duration: printing_duration
-            });
+        const {printer_id, file_name} = req.body;
+        const printer = await Printer.findById(printer_id);
+        if (!printer) {
+            return res.status(404).send({message: "Printer not found"});
+        }
+        if (!canUse(printer, req.user)) {
+            return res.status(403).send({message: "You do not have access to this printer"});
         }
 
-        await print.save();
+        // Simulated print time: a random duration between 2 and 10 hours, in milliseconds
+        const duration = Math.floor(Math.random() * (36000000 - 7200000 + 1)) + 7200000;
+        // The print starts straight away only if this printer has nothing queued
+        const startsNow = printer.printing_queue.length === 0;
+        const now = Date.now();
 
-        await Printer.updateOne({_id: _id}, {$addToSet: {printing_queue: print._id}});
+        const print = await Print.create({
+            user_id: req.user._id,
+            file_name,
+            printer_id,
+            duration,
+            ...(startsNow && {active: true, print_start_time: now, print_end_time: now + duration})
+        });
+        await Printer.updateOne({_id: printer_id}, {$push: {printing_queue: String(print._id)}});
 
         res.send("Print Added Successfully");
     } catch (error) {
         next(error);
     }
-}
-
+};
 // Ends print simulation by adding print to the finished_prints queue in the database
 printerController.endPrint = async (req, res, next) => {
     try {
-        let print_id = req.body.print_id;
-        Print.findOne({_id: print_id}).then(async (print) => {
+        const print = await Print.findById(req.body.print_id);
+        if (!print) {
+            return res.status(404).send({message: "Print not found"});
+        }
+        if (print.user_id !== String(req.user._id) && !req.user.is_admin) {
+            return res.status(403).send({message: "You can only end your own prints"});
+        }
 
-            await Printer.updateOne({_id: print.printer_id}, {$pull: {printing_queue: print._id}});
-            await Printer.updateOne({_id: print.printer_id}, {$addToSet: {finished_prints: print._id}});
+        await Print.updateOne({_id: print._id}, {$set: {active: false}});
+        const printer = await Printer.findByIdAndUpdate(
+            print.printer_id,
+            {$pull: {printing_queue: String(print._id)}, $addToSet: {finished_prints: String(print._id)}},
+            {returnDocument: 'after'}
+        );
 
-            await Printer.findOne({_id: print.printer_id}).then(async (printer) => {
-                let time_now = new Date().getTime();
-                await Print.updateOne({_id: printer.printing_queue[0]}, {$set: {print_start_time: time_now, print_end_time: time_now + print.duration}})
-            });
+        // Start the next print in this printer's queue, if there is one
+        const nextId = printer?.printing_queue[0];
+        if (nextId) {
+            const nextPrint = await Print.findById(nextId);
+            const now = Date.now();
+            await Print.updateOne(
+                {_id: nextId},
+                {$set: {active: true, print_start_time: now, print_end_time: now + nextPrint.duration}}
+            );
+        }
 
-            res.send("Print ended successfully");
-        });
+        res.send("Print ended successfully");
     } catch (error) {
         next(error);
     }
-}
-
+};
 // returns all the prints in all printer queues
 printerController.getAllPrints = async (req, res, next) => {
     try {
