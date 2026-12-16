@@ -50,11 +50,16 @@ app.use((req, res, next) => { //404 Not Found
 
 app.use((err, req, res, next) => {
     let status = err.status || 500;
+    let message = err.message || 'Error processing your request';
+    // Bad input (missing fields, malformed ids) is the client's mistake, not a server error
     if (err.name === 'ValidationError' || err.name === 'CastError') status = 400;
+    // A unique value (user name, email, printer name...) that is already taken
+    if (err.code === 11000) {
+        status = 409;
+        message = 'Already exists';
+    }
 
-    res.status(status).send({
-        message: err.message || 'Error processing your request'
-    });
+    res.status(status).send({message});
 });
 
 module.exports = app;

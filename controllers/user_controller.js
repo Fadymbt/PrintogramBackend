@@ -114,7 +114,7 @@ userController.updateUserFirstName = async (req, res, next) => {
     try {
         let user_id = req.body.user_id;
         let first_name = req.body.first_name;
-        await User.updateOne({_id: user_id}, {$set: {first_name: first_name}});
+        await User.updateOne({_id: user_id}, {$set: {first_name: first_name}}, {runValidators: true});
         res.send("First Name Updated Successfully");
     } catch (error) {
         next(error);
@@ -126,7 +126,7 @@ userController.updateUserLastName = async (req, res, next) => {
     try {
         let user_id = req.body.user_id;
         let last_name = req.body.last_name;
-        await User.updateOne({_id: user_id}, {$set: {last_name: last_name}});
+        await User.updateOne({_id: user_id}, {$set: {last_name: last_name}}, {runValidators: true});
         res.send("Last Name Updated Successfully");
     } catch (error) {
         next(error);
@@ -138,7 +138,7 @@ userController.updateUserEmail = async (req, res, next) => {
     try {
         let user_id = req.body.user_id;
         let email = req.body.email;
-        await User.updateOne({_id: user_id}, {$set: {email: email}});
+        await User.updateOne({_id: user_id}, {$set: {email: email}}, {runValidators: true});
         res.send("Email Updated Successfully");
     } catch (error) {
         next(error);
