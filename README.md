@@ -45,6 +45,8 @@ docker compose exec api node seed.js admin admin@example.com 'choose-a-password'
 
 The API runs at `http://localhost:3000` and MongoDB runs in its own container. `seed.js` creates the first admin account, because registering new users requires an admin.
 
+On an empty database the API also creates 5 printers (`Printer 1` to `Printer 5`) so there is something to test with. They are only added when there are no printers at all, so printers you delete stay deleted.
+
 Log in to get a token:
 
 ```bash
