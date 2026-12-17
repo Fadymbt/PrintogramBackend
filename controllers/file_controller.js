@@ -1,37 +1,31 @@
+const fs = require('node:fs');
+const path = require('node:path');
 const File = require("../models/file");
 const Status = require("../models/status");
+const { GCODE_DIR, gcodeUrl, removeFile } = require('../config/uploads');
 
 let fileController = {};
 
-// Files are uploaded by the frontend to Firebase Storage. Only accept download links from there,
-// so the server can never be made to fetch an arbitrary URL (server-side request forgery)
-const ALLOWED_FILE_HOST = 'firebasestorage.googleapis.com';
-const isAllowedFileUrl = (value) => {
+// Stores an uploaded G-code file (saved to disk by the upload middleware in the route)
+// and records it for the logged-in user
+fileController.upload = async (req, res, next) => {
     try {
-        const url = new URL(value);
-        return url.protocol === 'https:' && url.hostname === ALLOWED_FILE_HOST;
-    } catch {
-        return false;
-    }
-};
-
-// Adds the file information to the database,
-// the file itself it uploaded directly from the frontend to firebase storage
-fileController.saveDownloadURL = async (req, res, next) => {
-    try {
-        const {file_name, original_name, download_url} = req.body;
-        if (!isAllowedFileUrl(download_url)) {
-            return res.status(400).send({message: "Invalid download URL"});
+        if (!req.file) {
+            return res.status(400).send({message: "No file uploaded"});
         }
-
-        // The owner is always the logged-in user, never an id sent in the request body
-        await File.create({file_name, original_name, download_url, user_id: req.user._id});
-        res.send({message: "Upload Successful"});
+        const file = await File.create({
+            file_name: req.file.filename,
+            original_name: req.file.originalname,
+            download_url: gcodeUrl(req.file.filename),
+            user_id: req.user._id,
+        });
+        res.status(201).send(file);
     } catch (error) {
+        await removeFile(GCODE_DIR, req.file?.filename);
         next(error);
     }
 };
-// Removes file information from the database
+// Removes a file from disk and the database
 fileController.deleteFile = async (req, res, next) => {
     try {
         const fileId = req.body.file?._id;
@@ -39,17 +33,18 @@ fileController.deleteFile = async (req, res, next) => {
         const filter = {_id: fileId};
         if (!req.user.is_admin) filter.user_id = req.user._id;
 
-        const result = await File.deleteOne(filter);
-        if (result.deletedCount === 0) {
+        const file = await File.findOneAndDelete(filter);
+        if (!file) {
             return res.status(404).send({message: "File not found"});
         }
+        await removeFile(GCODE_DIR, file.file_name);
         await Status.deleteMany({file_id: String(fileId)});
         res.send({message: "File Deleted Successfully"});
     } catch (error) {
         next(error);
     }
 };
-// Returns all files for a specific user based on user id from the header
+// Returns all files for the logged-in user
 fileController.getFiles = async (req, res, next) => {
     try {
         const files = await File.find({user_id: req.user._id}).sort({created: "desc"});
@@ -58,22 +53,21 @@ fileController.getFiles = async (req, res, next) => {
         next(error);
     }
 };
-// This function will return a gcode file as a string instead of a file
+// Returns a G-code file's contents as a string, for the 3D preview
 fileController.getFileAsString = async (req, res, next) => {
     try {
         const file = await File.findById(req.body._id);
         if (!file) {
             return res.status(404).send({message: "File not found"});
         }
-        if (!isAllowedFileUrl(file.download_url)) {
-            return res.status(400).send({message: "Invalid download URL"});
-        }
-
-        const response = await fetch(file.download_url);
-        if (!response.ok) throw new Error(`Download failed: ${response.status}`);
-        const text = (await response.text()).replaceAll("'", "");
+        // basename() keeps the read inside the upload folder whatever is stored in the database
+        const filePath = path.join(GCODE_DIR, path.basename(file.file_name));
+        const text = (await fs.promises.readFile(filePath, 'utf8')).replaceAll("'", "");
         res.send({data: text});
     } catch (error) {
+        if (error.code === 'ENOENT') {
+            return res.status(404).send({message: "File not found"});
+        }
         next(error);
     }
 };

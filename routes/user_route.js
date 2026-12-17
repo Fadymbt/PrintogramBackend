@@ -4,6 +4,7 @@ const router = express.Router();
 
 const userController = require('../controllers/user_controller');
 const adminAuth = require("../config/adminAuthentication");
+const { pictureUpload } = require("../config/uploads");
 
 //Login and Sign up localhost:3000/user/login
 router.post('/login', userController.login);
@@ -34,7 +35,7 @@ router.post('/register', adminAuth, userController.register);
 router.get('/getUsers', adminAuth, userController.getUsers);
 router.post('/deleteUser', adminAuth, userController.deleteUser);
 router.put('/changePassword', userController.changePassword);
-router.put('/updateUserProfilePicture', userController.updateUserProfilePicture);
+router.put('/updateUserProfilePicture', pictureUpload, userController.updateUserProfilePicture);
 router.put('/updateUserFirstName', adminAuth, userController.updateUserFirstName);
 router.put('/updateUserLastName', adminAuth, userController.updateUserLastName);
 router.put('/updateUserEmail', adminAuth, userController.updateUserEmail);

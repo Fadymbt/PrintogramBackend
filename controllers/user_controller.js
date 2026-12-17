@@ -3,6 +3,7 @@ const Status = require("../models/status");
 const Comment = require("../models/comment");
 const jwt = require("jsonwebtoken");
 const bcrypt = require('bcrypt');
+const { PICTURE_DIR, pictureUrl, removeFile } = require('../config/uploads');
 
 let userController = {};
 
@@ -96,15 +97,22 @@ userController.changePassword = async (req, res, next) => {
         next(error);
     }
 };
-// Adds a user profile picture url when user uploads a new profile picture
-// photos are saved in firebase storage
+// Saves a new profile picture (stored on disk by the upload middleware in the route)
+// and removes the previous one
 userController.updateUserProfilePicture = async (req, res, next) => {
     try {
-        let user_id = req.user._id;
-        let profilePicURL = req.body.profile_picture;
-        await User.updateOne({_id: user_id}, {$set: {profile_picture: profilePicURL}});
+        if (!req.file) {
+            return res.status(400).send({message: "No picture uploaded"});
+        }
+        const profilePicURL = pictureUrl(req.file.filename);
+        const previous = await User.findByIdAndUpdate(req.user._id, {$set: {profile_picture: profilePicURL}});
+        const oldUrl = previous?.profile_picture ?? '';
+        if (oldUrl.startsWith(pictureUrl(''))) {
+            await removeFile(PICTURE_DIR, oldUrl.slice(pictureUrl('').length));
+        }
         res.send({profile_picture: profilePicURL});
     } catch (error) {
+        await removeFile(PICTURE_DIR, req.file?.filename);
         next(error);
     }
 }

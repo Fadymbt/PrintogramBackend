@@ -8,6 +8,8 @@ services:
     environment:
       MONGO_DB_URL: mongodb://mongo:27017/printogram
     ports: ["3000:3000"]
+    volumes: [uploads:/app/uploads]
     depends_on: [mongo]
 volumes:
   mongo-data:
+  uploads:

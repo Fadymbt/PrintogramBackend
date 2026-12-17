@@ -24,8 +24,9 @@ if (process.env.NODE_ENV !== 'test') {
 app.use(express.json());
 app.use(express.urlencoded({extended: true}));
 
-// Serve static files like images and g-code files
-app.use(express.static("./public"));
+// Serve uploaded G-code files and profile pictures (stored under random, unguessable names)
+const { UPLOAD_DIR } = require('./config/uploads');
+app.use('/uploads', express.static(UPLOAD_DIR, { index: false }));
 
 // Passport middleware for authentication
 app.use(passport.initialize());
@@ -57,6 +58,10 @@ app.use((err, req, res, next) => {
     if (err.code === 11000) {
         status = 409;
         message = 'Already exists';
+    }
+    // Upload problems from multer: too large, wrong field name...
+    if (err.name === 'MulterError') {
+        status = err.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
     }
 
     res.status(status).send({message});
