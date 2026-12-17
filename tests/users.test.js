@@ -82,12 +82,38 @@ describe('admin user management', () => {
 });
 
 describe('PUT /user/updateUserProfilePicture', () => {
-    it("sets the logged-in user's profile picture", async () => {
+    const uploadPicture = (token, name, type = 'image/png') =>
+        request(app)
+            .put('/user/updateUserProfilePicture')
+            .set('Authorization', auth(token))
+            .attach('picture', Buffer.from('fake image'), { filename: name, contentType: type });
+
+    it("stores the picture and sets it as the logged-in user's profile picture", async () => {
         const { user, token } = await createUser();
 
-        const res = await put('/user/updateUserProfilePicture', token, { profile_picture: 'https://example.com/me.png' });
+        const res = await uploadPicture(token, 'me.png');
 
         assert.equal(res.status, 200);
-        assert.equal((await User.findById(user._id)).profile_picture, 'https://example.com/me.png');
+        assert.match(res.body.profile_picture, /^\/uploads\/profile-pictures\/[0-9a-f-]{36}\.png$/);
+        assert.equal((await User.findById(user._id)).profile_picture, res.body.profile_picture);
+        assert.equal((await request(app).get(res.body.profile_picture)).status, 200);
+    });
+
+    it('removes the previous picture when a new one is uploaded', async () => {
+        const { token } = await createUser();
+        const first = await uploadPicture(token, 'one.png');
+
+        await uploadPicture(token, 'two.jpg', 'image/jpeg');
+
+        assert.equal((await request(app).get(first.body.profile_picture)).status, 404);
+    });
+
+    it('rejects files that are not images', async () => {
+        const { user, token } = await createUser();
+
+        const res = await uploadPicture(token, 'me.svg', 'image/svg+xml');
+
+        assert.equal(res.status, 400);
+        assert.equal((await User.findById(user._id)).profile_picture, undefined);
     });
 });

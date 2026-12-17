@@ -3,6 +3,7 @@ const passport = require('passport');
 const router = express.Router();
 
 const fileController = require('../controllers/file_controller');
+const { gcodeUpload } = require('../config/uploads');
 
 /**
  * Customize auth message Protect the routes
@@ -27,7 +28,7 @@ router.use((req, res, next) => {
  */
 router.post('/deleteFile', fileController.deleteFile);
 router.get('/getFiles', fileController.getFiles);
-router.post('/saveDownloadURL', fileController.saveDownloadURL);
+router.post('/upload', gcodeUpload, fileController.upload);
 router.post('/getFileAsString', fileController.getFileAsString);
 
 module.exports = router;

@@ -235,3 +235,6 @@ fabric.properties
 # Removing env file from public repository
 .env
 
+
+# Uploaded G-code files and profile pictures
+uploads/

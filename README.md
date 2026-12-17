@@ -12,21 +12,20 @@ Frontend: [PrintogramFrontend](https://github.com/Fadymbt/PrintogramFrontend) (A
 - **Social feed:** status posts with likes and comments
 - **Printer management:** admins add printers and grant users access to them
 - **Print queue simulation:** jobs are queued per printer, started and finished with timestamps, and moved to the printer's history
-- **G-code files:** files are stored in Firebase Storage, and the API serves their contents to the frontend's 3D preview
+- **File uploads:** G-code files and profile pictures are uploaded to the API, stored on disk under random names, and served back; G-code contents feed the frontend's 3D preview
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     UI[Angular frontend] -- REST + JWT --> API[Express API]
-    UI -- upload --> FS[(Firebase Storage)]
     API -- Mongoose --> DB[(MongoDB)]
-    API -- fetch G-code --> FS
+    API -- multer --> FS[(uploads volume)]
 ```
 
 ## Tech stack
 
-Node.js 24 · Express 5 · MongoDB 8 with Mongoose 9 · Passport (JWT) · bcrypt · Docker Compose
+Node.js 24 · Express 5 · MongoDB 8 with Mongoose 9 · Passport (JWT) · bcrypt · Multer · Docker Compose
 
 ## My role
 
@@ -93,7 +92,7 @@ All routes except `POST /user/login` need a valid token. Routes marked **admin**
 | GET | `/getUsers` | admin | List all users |
 | POST | `/deleteUser` | admin | Delete a user and their data |
 | PUT | `/changePassword` | user | Change your own password |
-| PUT | `/updateUserProfilePicture` | user | Set your profile picture URL |
+| PUT | `/updateUserProfilePicture` | user | Upload your profile picture (multipart field `picture`, png or jpeg, max 5 MB) |
 | PUT | `/updateUserFirstName` | admin | Update a user's first name |
 | PUT | `/updateUserLastName` | admin | Update a user's last name |
 | PUT | `/updateUserEmail` | admin | Update a user's email |
@@ -122,7 +121,7 @@ All routes except `POST /user/login` need a valid token. Routes marked **admin**
 
 | Method | Path | Description |
 | --- | --- | --- |
-| POST | `/saveDownloadURL` | Save an uploaded file's Firebase Storage URL |
+| POST | `/upload` | Upload a `.gcode` file (multipart field `file`, max 50 MB) |
 | GET | `/getFiles` | List files |
 | POST | `/getFileAsString` | Return a G-code file's contents for the 3D preview |
 | POST | `/deleteFile` | Delete a file |
@@ -153,7 +152,7 @@ All routes except `POST /user/login` need a valid token. Routes marked **admin**
 ```
 bin/www          server entry point
 app.js           Express app, middleware, route mounting
-config/          Passport JWT strategy and admin guard
+config/          Passport JWT strategy, admin guard and upload storage
 controllers/     request handlers
 models/          Mongoose schemas
 routes/          route definitions
