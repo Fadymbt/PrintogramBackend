@@ -57,7 +57,7 @@ curl -X POST localhost:3000/user/login \
 
 Send it as `Authorization: Bearer <token>` on every other request.
 
-To develop without Docker, run `npm install`, then `npm run dev` (auto-restarts with nodemon). This needs a MongoDB instance set in `MONGO_DB_URL`.
+To develop without Docker, run `npm install`, then `npm run dev` (auto-restarts with `node --watch`). This needs a MongoDB instance set in `MONGO_DB_URL`.
 
 ## Running the tests
 
